@@ -1,0 +1,554 @@
+/* Liquid Glass Surfaces, Floating 5-Slot Dock, Sheets, Buttons & Controls */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
+  transition: background-color 260ms var(--ease-out), color 220ms var(--ease-out);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+/* Soft Luminous Mesh Backdrop */
+#bg-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 45% at 15% 4%, var(--mesh-accent-a) 0%, transparent 72%),
+    radial-gradient(58% 42% at 88% 12%, var(--mesh-accent-b) 0%, transparent 72%),
+    radial-gradient(50% 42% at 50% 96%, var(--mesh-accent-a) 0%, transparent 75%);
+  transition: opacity 300ms ease;
+}
+
+html[data-theme="dark"] #bg-mesh {
+  opacity: 0.42;
+}
+
+/* Core Liquid Glass Bubble */
+.glass-bubble {
+  position: relative;
+  background: var(--bg-elevated);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--radius-lg);
+  transition:
+    transform 180ms var(--ease-spring),
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.glass-bubble::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.04) 28%,
+    transparent 58%
+  );
+  opacity: 0.85;
+}
+
+html[data-theme="dark"] .glass-bubble::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.02) 25%,
+    transparent 55%
+  );
+}
+
+.glass-bubble.interactive:active {
+  transform: scale(0.985);
+}
+
+.glass-pill {
+  position: relative;
+  background: var(--bg-elevated);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-sm);
+  border-radius: var(--radius-pill);
+}
+
+/* Primary & Secondary Liquid Glass Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  padding: 12px 18px;
+  border-radius: var(--radius-pill);
+  transition: transform 160ms var(--ease-spring), filter 160ms ease, background-color 160ms ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.btn:active {
+  transform: scale(0.96);
+}
+
+.btn-primary {
+  background: var(--accent-gradient);
+  color: #FFFFFF;
+  box-shadow:
+    0 8px 20px -6px var(--accent-glow),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.45);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.05);
+}
+
+.btn-glass {
+  background: var(--bg-elevated-strong);
+  color: var(--text);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-sm);
+}
+
+.btn-soft {
+  background: var(--bg-chip);
+  color: var(--text);
+}
+
+.btn-soft:hover {
+  background: var(--bg-chip-hover);
+}
+
+.btn-green {
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid var(--green-border);
+}
+
+.btn-red {
+  background: var(--red-soft);
+  color: var(--red);
+  border: 1px solid var(--red-border);
+}
+
+.btn-accent-soft {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.btn-sm {
+  font-size: 12.5px;
+  padding: 8px 13px;
+}
+
+.btn-xs {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* Inputs */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  padding-left: 4px;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 15px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.input-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Symmetrical 5-Slot Floating Liquid Glass Pill Dock */
+.dock-wrapper {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  padding: 0 14px calc(12px + var(--safe-bottom));
+  pointer-events: none;
+}
+
+.liquid-dock {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 416px;
+  height: 68px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 34px;
+  background: var(--dock-bg);
+  backdrop-filter: blur(30px) saturate(210%);
+  -webkit-backdrop-filter: blur(30px) saturate(210%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--dock-shadow);
+  position: relative;
+}
+
+.dock-item {
+  position: relative;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-secondary);
+  border-radius: 24px;
+  transition: color 180ms ease, background-color 180ms ease, transform 160ms var(--ease-spring);
+}
+
+.dock-item:active {
+  transform: scale(0.92);
+}
+
+.dock-item.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dock-item svg {
+  width: 22px;
+  height: 22px;
+}
+
+.dock-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dock-badge {
+  position: absolute;
+  top: 5px;
+  right: 14px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.42);
+}
+
+.dock-plus-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-plus-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--accent-gradient);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 10px 26px -4px var(--accent-glow),
+    0 0 0 4px var(--accent-soft),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
+  transition: transform 180ms var(--ease-spring), filter 160ms ease;
+}
+
+.dock-plus-btn:active {
+  transform: scale(0.91);
+}
+
+.dock-plus-btn svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* Modal & Bottom Sheets */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(10, 14, 24, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 10px calc(10px + var(--safe-bottom));
+  animation: fadeIn 180ms var(--ease-out);
+}
+
+html[data-theme="dark"] .sheet-backdrop {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.sheet-panel {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - var(--safe-top) - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sheet);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--dock-shadow);
+  border-radius: 30px;
+  overflow: hidden;
+  animation: sheetUp 260ms var(--ease-spring);
+}
+
+.sheet-handle-bar {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
+  flex-shrink: 0;
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  opacity: 0.38;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 18px 12px;
+  flex-shrink: 0;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sheet-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sheet-close:hover {
+  background: var(--bg-chip-hover);
+  color: var(--text);
+}
+
+.sheet-body {
+  padding: 0 18px 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Segmented Liquid Control */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-chip);
+  border-radius: var(--radius-pill);
+}
+
+.segmented-btn {
+  padding: 9px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  text-align: center;
+}
+
+.segmented-btn.active {
+  background: var(--bg-elevated-strong);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+html[data-theme="dark"] .segmented-btn.active {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Toast Notifications */
+#toast-root {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: calc(100% - 32px);
+  max-width: 380px;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated-strong);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--dock-shadow);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  animation: toastIn 240ms var(--ease-spring);
+}
+
+.toast-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.toast.success .toast-dot {
+  background: var(--green);
+}
+
+.toast.error .toast-dot {
+  background: var(--red);
+}
+
+.toast.leaving {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(34px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

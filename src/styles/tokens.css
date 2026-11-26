@@ -1,0 +1,186 @@
+/* Tabby Design Tokens — Apple iOS 26 Liquid Glass + Tactile Thermal Receipt */
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Safe-area insets (iPhone Dynamic Island & Home Indicator) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Radii */
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
+  --radius-xl: 32px;
+  --radius-pill: 9999px;
+
+  /* Semantic financial colors */
+  --green: #16A34A;
+  --green-soft: rgba(22, 163, 74, 0.13);
+  --green-border: rgba(22, 163, 74, 0.24);
+  --red: #E11D48;
+  --red-soft: rgba(225, 29, 72, 0.12);
+  --red-border: rgba(225, 29, 72, 0.22);
+  --amber: #D97706;
+  --amber-soft: rgba(217, 119, 6, 0.13);
+
+  /* Accent defaults (Blue) */
+  --accent: #0A84FF;
+  --accent-strong: #0066E5;
+  --accent-soft: rgba(10, 132, 255, 0.14);
+  --accent-glow: rgba(10, 132, 255, 0.44);
+  --accent-gradient: linear-gradient(145deg, #38A1FF 0%, #0A84FF 55%, #0066E5 100%);
+  --mesh-accent-a: rgba(10, 132, 255, 0.14);
+  --mesh-accent-b: rgba(56, 189, 248, 0.11);
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Light Glass Surface Tokens */
+  --bg: #EEF1F6;
+  --bg-elevated: rgba(255, 255, 255, 0.72);
+  --bg-elevated-strong: rgba(255, 255, 255, 0.88);
+  --bg-sheet: rgba(246, 248, 252, 0.90);
+  --bg-input: rgba(255, 255, 255, 0.78);
+  --bg-chip: rgba(15, 23, 42, 0.055);
+  --bg-chip-hover: rgba(15, 23, 42, 0.09);
+
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-outer-stroke: rgba(15, 23, 42, 0.075);
+  --glass-rim-top: rgba(255, 255, 255, 0.98);
+  --glass-rim-bottom: rgba(15, 23, 42, 0.05);
+  --glass-shadow:
+    0 12px 32px -12px rgba(15, 23, 42, 0.13),
+    0 3px 10px -2px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0.5px var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bottom);
+  --glass-shadow-sm:
+    0 6px 18px -8px rgba(15, 23, 42, 0.12),
+    0 1px 4px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0.5px var(--glass-rim-top);
+
+  --dock-bg: rgba(255, 255, 255, 0.76);
+  --dock-shadow:
+    0 18px 40px -12px rgba(15, 23, 42, 0.22),
+    0 4px 12px -2px rgba(15, 23, 42, 0.08),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+
+  /* Text */
+  --text: #111827;
+  --text-secondary: #525B6B;
+  --text-muted: #848E9F;
+  --divider: rgba(15, 23, 42, 0.08);
+
+  /* Tactile Paper Receipt */
+  --paper-bg: #FFFFFF;
+  --paper-ink: #18181B;
+  --paper-ink-muted: #6B7280;
+  --paper-dash: rgba(24, 24, 27, 0.16);
+  --paper-item-hover: rgba(15, 23, 42, 0.035);
+  --paper-item-claimed: rgba(10, 132, 255, 0.08);
+  --paper-shadow: 0 14px 32px -14px rgba(15, 23, 42, 0.20), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --paper-border: rgba(15, 23, 42, 0.055);
+}
+
+/* OLED Dark Glass Theme */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-elevated: rgba(28, 28, 30, 0.80);
+  --bg-elevated-strong: rgba(34, 34, 38, 0.92);
+  --bg-sheet: rgba(22, 22, 24, 0.92);
+  --bg-input: rgba(44, 44, 46, 0.76);
+  --bg-chip: rgba(255, 255, 255, 0.08);
+  --bg-chip-hover: rgba(255, 255, 255, 0.13);
+
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-outer-stroke: rgba(255, 255, 255, 0.08);
+  --glass-rim-top: rgba(255, 255, 255, 0.20);
+  --glass-rim-bottom: rgba(0, 0, 0, 0.35);
+  --glass-shadow:
+    0 16px 38px -12px rgba(0, 0, 0, 0.85),
+    0 2px 10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0.5px var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bottom);
+  --glass-shadow-sm:
+    0 8px 22px -8px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0.5px var(--glass-rim-top);
+
+  --dock-bg: rgba(28, 28, 30, 0.82);
+  --dock-shadow:
+    0 20px 44px -10px rgba(0, 0, 0, 0.92),
+    0 4px 14px rgba(0, 0, 0, 0.65),
+    inset 0 1.25px 0.5px rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+
+  --text: #F5F5F7;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
+  --divider: rgba(255, 255, 255, 0.09);
+
+  --green: #34D399;
+  --green-soft: rgba(52, 211, 153, 0.15);
+  --green-border: rgba(52, 211, 153, 0.26);
+  --red: #FB7185;
+  --red-soft: rgba(251, 113, 133, 0.15);
+  --red-border: rgba(251, 113, 133, 0.26);
+  --amber: #FBBF24;
+  --amber-soft: rgba(251, 191, 36, 0.15);
+
+  /* Dark Tactile Thermal Paper Receipt */
+  --paper-bg: #1C1C1E;
+  --paper-ink: #F5F5F7;
+  --paper-ink-muted: #9898A0;
+  --paper-dash: rgba(255, 255, 255, 0.14);
+  --paper-item-hover: rgba(255, 255, 255, 0.045);
+  --paper-item-claimed: rgba(10, 132, 255, 0.18);
+  --paper-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --paper-border: rgba(255, 255, 255, 0.10);
+}
+
+/* Accent Themes: Blue / Mint / Coral */
+html[data-accent="blue"] {
+  --accent: #0A84FF;
+  --accent-strong: #0066E5;
+  --accent-soft: rgba(10, 132, 255, 0.14);
+  --accent-glow: rgba(10, 132, 255, 0.45);
+  --accent-gradient: linear-gradient(145deg, #42A5FF 0%, #0A84FF 55%, #0062DE 100%);
+  --mesh-accent-a: rgba(10, 132, 255, 0.15);
+  --mesh-accent-b: rgba(56, 189, 248, 0.12);
+}
+
+html[data-accent="mint"] {
+  --accent: #00B884;
+  --accent-strong: #00996D;
+  --accent-soft: rgba(0, 184, 132, 0.15);
+  --accent-glow: rgba(0, 199, 149, 0.45);
+  --accent-gradient: linear-gradient(145deg, #2EE5B2 0%, #00C795 55%, #009B72 100%);
+  --mesh-accent-a: rgba(0, 199, 149, 0.15);
+  --mesh-accent-b: rgba(45, 212, 191, 0.11);
+}
+
+html[data-theme="dark"][data-accent="mint"] {
+  --accent: #18D5A1;
+  --paper-item-claimed: rgba(24, 213, 161, 0.16);
+}
+
+html[data-accent="coral"] {
+  --accent: #FF5E57;
+  --accent-strong: #E8443D;
+  --accent-soft: rgba(255, 94, 87, 0.15);
+  --accent-glow: rgba(255, 94, 87, 0.45);
+  --accent-gradient: linear-gradient(145deg, #FF8370 0%, #FF5E57 55%, #E03E36 100%);
+  --mesh-accent-a: rgba(255, 94, 87, 0.14);
+  --mesh-accent-b: rgba(251, 146, 60, 0.11);
+}
+
+html[data-theme="dark"][data-accent="coral"] {
+  --accent: #FF6E67;
+  --paper-item-claimed: rgba(255, 110, 103, 0.17);
+}
