@@ -17,6 +17,7 @@ import { icon } from '../icons.js';
 import { openFriendDetailSheet, openFriendEditorSheet } from './friendSheet.js';
 import { openPaymentHandoffSheet } from './paymentSheet.js';
 import { openReceiptModal } from './receiptModal.js';
+import { openBalanceBreakdownSheet } from './balanceBreakdownSheet.js';
 
 /**
  * Balances Home Screen:
@@ -119,12 +120,15 @@ export function renderBalancesScreen(container, { onNavigate }) {
   container.innerHTML = `
     <h1 class="sr-only">Tabby Balances</h1>
 
-    <!-- Clean Top: Two Side-by-Side Hero Glass Bubbles ONLY -->
+    <!-- Clean Top: Two Side-by-Side Tappable Hero Glass Bubbles ONLY -->
     <section class="hero-grid" aria-label="Balance summary">
-      <div class="glass-bubble hero-bubble owed-to-you" id="hero-owed-to-you">
+      <button type="button" class="glass-bubble interactive hero-bubble owed-to-you" id="hero-owed-to-you" aria-label="View breakdown of who owes you">
         <div class="hero-kicker">
-          <span class="hero-dot green"></span>
-          <span>Owed to you</span>
+          <span class="hero-kicker-left">
+            <span class="hero-dot green"></span>
+            <span>Owed to you</span>
+          </span>
+          <span class="hero-chevron">${icon('chevronRight', 14)}</span>
         </div>
         <div class="hero-amount green">${fmtMoney(totals.owedToYou)}</div>
         <div class="hero-sub">
@@ -134,12 +138,15 @@ export function renderBalancesScreen(container, { onNavigate }) {
               : 'All clear'
           }
         </div>
-      </div>
+      </button>
 
-      <div class="glass-bubble hero-bubble you-owe" id="hero-you-owe">
+      <button type="button" class="glass-bubble interactive hero-bubble you-owe" id="hero-you-owe" aria-label="View breakdown of who you owe">
         <div class="hero-kicker">
-          <span class="hero-dot red"></span>
-          <span>You owe</span>
+          <span class="hero-kicker-left">
+            <span class="hero-dot red"></span>
+            <span>You owe</span>
+          </span>
+          <span class="hero-chevron">${icon('chevronRight', 14)}</span>
         </div>
         <div class="hero-amount red">${fmtMoney(totals.youOwe)}</div>
         <div class="hero-sub">
@@ -149,7 +156,7 @@ export function renderBalancesScreen(container, { onNavigate }) {
               : 'All clear'
           }
         </div>
-      </div>
+      </button>
     </section>
 
     ${eReceiptPillHtml}
@@ -165,6 +172,14 @@ export function renderBalancesScreen(container, { onNavigate }) {
       ${friendsRowsHtml}
     </section>
   `;
+
+  // Bind Hero Glass Bubbles -> Detailed Balance Breakdown Sheet
+  container.querySelector('#hero-owed-to-you').addEventListener('click', () => {
+    openBalanceBreakdownSheet('owed');
+  });
+  container.querySelector('#hero-you-owe').addEventListener('click', () => {
+    openBalanceBreakdownSheet('owe');
+  });
 
   // Bind E-Receipt alert pill -> jump to Receipts tab
   const pill = container.querySelector('#home-ereceipt-pill');

@@ -157,6 +157,75 @@ export function getHeroTotals() {
   };
 }
 
+/**
+ * Detailed breakdown for clicking "Owed to you" ('owed') or "You owe" ('owe') hero bubbles.
+ * Returns each person with an open balance in that direction plus their open bills (with trip/group & date).
+ */
+export function getBalanceBreakdown(mode = 'owed') {
+  const balances = getFriendBalances();
+  const groupsById = Object.fromEntries(state.groups.map((g) => [g.id, g]));
+  const items = [];
+
+  Object.entries(balances).forEach(([pid, netBal]) => {
+    const matches = mode === 'owed' ? netBal > 0.005 : netBal < -0.005;
+    if (!matches) return;
+
+    const friend = getFriendById(pid);
+    const bills = [];
+
+    state.receipts.forEach((r) => {
+      const bd = computeReceiptBreakdown(r);
+      const paidStatus = r.paidByStatus || {};
+      const group = r.groupId ? groupsById[r.groupId] || null : null;
+
+      if (r.paidBy === 'me') {
+        const share = bd.shares[pid]?.total || 0;
+        if (share > 0.005 && !paidStatus[pid]) {
+          bills.push({
+            receiptId: r.id,
+            merchant: r.merchant,
+            date: r.date,
+            amount: share,
+            direction: 'owed',
+            groupName: group ? group.name : '',
+            groupEmoji: group ? group.emoji : '',
+            itemCount: (r.items || []).length,
+          });
+        }
+      } else if (r.paidBy === pid) {
+        const myShare = bd.shares.me?.total || 0;
+        if (myShare > 0.005 && !paidStatus.me) {
+          bills.push({
+            receiptId: r.id,
+            merchant: r.merchant,
+            date: r.date,
+            amount: myShare,
+            direction: 'owe',
+            groupName: group ? group.name : '',
+            groupEmoji: group ? group.emoji : '',
+            itemCount: (r.items || []).length,
+          });
+        }
+      }
+    });
+
+    bills.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    items.push({
+      participantId: pid,
+      friend,
+      name: friend ? friend.name : getParticipantName(pid),
+      amount: round2(Math.abs(netBal)),
+      bills,
+    });
+  });
+
+  items.sort((a, b) => b.amount - a.amount);
+  const total = round2(items.reduce((sum, entry) => sum + entry.amount, 0));
+
+  return { mode, total, people: items };
+}
+
 export function getFriendHistory(friendId) {
   const entries = [];
 
