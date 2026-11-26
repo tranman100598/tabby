@@ -89,12 +89,13 @@ async function parseEmailReceipt({ subject, from, bodySnippet }, env) {
   if (env.GEMINI_API_KEY) {
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-          env.GEMINI_API_KEY
-        )}`,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': String(env.GEMINI_API_KEY).trim(),
+          },
           body: JSON.stringify({
             contents: [
               {
