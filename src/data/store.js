@@ -2,47 +2,107 @@ import { createSampleState } from './sampleData.js';
 import { computeReceiptBreakdown } from '../utils/receiptMath.js';
 import { round2, uid } from '../utils/format.js';
 
-const STORAGE_KEY = 'tabby_state_v1';
+const BASE_STORAGE_KEY = 'tabby_state_v1';
 
 const listeners = new Set();
-let state = loadState();
+let activeStorageKey = `${BASE_STORAGE_KEY}_demo`;
+let state = createSampleState();
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSampleState();
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return createSampleState();
-    const fallback = createSampleState();
-    return {
-      ...fallback,
-      ...parsed,
-      settings: {
-        ...fallback.settings,
-        ...(parsed.settings || {}),
-        profile: {
-          ...fallback.settings.profile,
-          ...(parsed.settings?.profile || {}),
-          handles: {
-            ...fallback.settings.profile.handles,
-            ...(parsed.settings?.profile?.handles || {}),
-          },
+export function createBlankUserState(user = {}) {
+  const displayName = String(user.name || 'You').trim() || 'You';
+  const slug =
+    displayName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '')
+      .slice(0, 16) || 'me';
+  const email = String(user.email || '').trim();
+  const phone = String(user.phone || '').trim();
+
+  return {
+    version: 1,
+    settings: {
+      theme: 'light',
+      accent: 'blue',
+      zelleBank: 'amex',
+      customBankUrl: '',
+      profile: {
+        name: displayName,
+        checkoutEmail: `${slug}@r.tabby.app`,
+        handles: {
+          zelle: email || phone || '',
+          venmo: '',
+          appleCash: phone || email || '',
+          cashApp: '',
+          paypal: '',
+        },
+        zelleQrDataUrl: '',
+      },
+    },
+    friends: [],
+    groups: [],
+    receipts: [],
+    eReceipts: [],
+    settlements: [],
+  };
+}
+
+function mergeWithFallback(parsed, fallback) {
+  if (!parsed || typeof parsed !== 'object') return fallback;
+  return {
+    ...fallback,
+    ...parsed,
+    settings: {
+      ...fallback.settings,
+      ...(parsed.settings || {}),
+      profile: {
+        ...fallback.settings.profile,
+        ...(parsed.settings?.profile || {}),
+        handles: {
+          ...fallback.settings.profile.handles,
+          ...(parsed.settings?.profile?.handles || {}),
         },
       },
-      friends: Array.isArray(parsed.friends) ? parsed.friends : fallback.friends,
-      groups: Array.isArray(parsed.groups) ? parsed.groups : fallback.groups,
-      receipts: Array.isArray(parsed.receipts) ? parsed.receipts : fallback.receipts,
-      eReceipts: Array.isArray(parsed.eReceipts) ? parsed.eReceipts : fallback.eReceipts,
-      settlements: Array.isArray(parsed.settlements) ? parsed.settlements : fallback.settlements,
-    };
+    },
+    friends: Array.isArray(parsed.friends) ? parsed.friends : fallback.friends,
+    groups: Array.isArray(parsed.groups) ? parsed.groups : fallback.groups,
+    receipts: Array.isArray(parsed.receipts) ? parsed.receipts : fallback.receipts,
+    eReceipts: Array.isArray(parsed.eReceipts) ? parsed.eReceipts : fallback.eReceipts,
+    settlements: Array.isArray(parsed.settlements) ? parsed.settlements : fallback.settlements,
+  };
+}
+
+function loadStateForKey(storageKey, fallbackFactory) {
+  const fallback = fallbackFactory();
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return fallback;
+    return mergeWithFallback(JSON.parse(raw), fallback);
   } catch {
-    return createSampleState();
+    return fallback;
   }
+}
+
+export function setActiveUserScope(user, { isDemo = false } = {}) {
+  const uidSafe = user?.id ? String(user.id).replace(/[^a-zA-Z0-9_-]/g, '_') : 'demo';
+  activeStorageKey = `${BASE_STORAGE_KEY}_${uidSafe}`;
+  state = loadStateForKey(activeStorageKey, () =>
+    isDemo ? createSampleState() : createBlankUserState(user)
+  );
+  applyThemeAttributes();
+  listeners.forEach((fn) => fn(state));
+}
+
+export function hydrateStateFromCloud(cloudState) {
+  if (!cloudState || typeof cloudState !== 'object') return;
+  state = mergeWithFallback(cloudState, createBlankUserState());
+  saveState();
+  applyThemeAttributes();
+  listeners.forEach((fn) => fn(state));
 }
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(activeStorageKey, JSON.stringify(state));
   } catch (err) {
     console.warn('Tabby localStorage save warning:', err);
   }

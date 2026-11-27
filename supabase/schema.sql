@@ -1,11 +1,12 @@
--- Optional Supabase PostgreSQL schema for Tabby multi-device sync
--- Run inside Supabase SQL Editor when you are ready to sync beyond localStorage.
+-- Tabby Supabase PostgreSQL Schema
+-- Run once inside Supabase SQL Editor (https://supabase.com/dashboard)
+-- Supports Google Sign-In, Email + Password, Phone + Password, Cloud Sync, and E-Receipt Inbox.
 
 create extension if not exists "pgcrypto";
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  display_name text not null default 'Alex',
+  display_name text not null default 'You',
   checkout_email text unique,
   zelle_bank text not null default 'amex',
   zelle_handle text default '',
@@ -19,60 +20,14 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.friends (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id) on delete cascade,
-  name text not null,
-  zelle_handle text default '',
-  venmo_handle text default '',
-  apple_cash_handle text default '',
-  cash_app_handle text default '',
-  paypal_handle text default '',
-  created_at timestamptz not null default now()
+-- Atomic workspace sync table (stores full client state per user across iPhone & Desktop)
+create table if not exists public.user_workspaces (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  state_json jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
 );
 
-create table if not exists public.groups (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id) on delete cascade,
-  emoji text not null default '✨',
-  name text not null,
-  member_friend_ids uuid[] not null default '{}',
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.receipts (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id) on delete cascade,
-  group_id uuid references public.groups(id) on delete set null,
-  merchant text not null,
-  receipt_date timestamptz not null default now(),
-  paid_by text not null default 'me',
-  tax numeric(10, 2) not null default 0,
-  tip_pct numeric(5, 2) not null default 18,
-  source_url text default '',
-  paid_by_status jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.receipt_items (
-  id uuid primary key default gen_random_uuid(),
-  receipt_id uuid not null references public.receipts(id) on delete cascade,
-  name text not null,
-  price numeric(10, 2) not null default 0,
-  claimers text[] not null default '{}'
-);
-
-create table if not exists public.settlements (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id) on delete cascade,
-  friend_id uuid references public.friends(id) on delete set null,
-  direction text not null check (direction in ('paid', 'received')),
-  amount numeric(10, 2) not null,
-  method text not null default 'Zelle',
-  note text default '',
-  settled_at timestamptz not null default now()
-);
-
+-- Incoming E-Receipts from Cloudflare Email Worker (*@r.tabby.app & receipts@tabby.app)
 create table if not exists public.e_receipt_inbox (
   id uuid primary key default gen_random_uuid(),
   recipient_email text not null,
@@ -88,36 +43,20 @@ create table if not exists public.e_receipt_inbox (
 
 -- Enable Row-Level Security
 alter table public.profiles enable row level security;
-alter table public.friends enable row level security;
-alter table public.groups enable row level security;
-alter table public.receipts enable row level security;
-alter table public.receipt_items enable row level security;
-alter table public.settlements enable row level security;
+alter table public.user_workspaces enable row level security;
 alter table public.e_receipt_inbox enable row level security;
 
+drop policy if exists "Own profile" on public.profiles;
 create policy "Own profile" on public.profiles
-  for all using (auth.uid() = id);
+  for all using (auth.uid() = id)
+  with check (auth.uid() = id);
 
-create policy "Own friends" on public.friends
-  for all using (auth.uid() = owner_id);
+drop policy if exists "Own workspace" on public.user_workspaces;
+create policy "Own workspace" on public.user_workspaces
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
-create policy "Own groups" on public.groups
-  for all using (auth.uid() = owner_id);
-
-create policy "Own receipts" on public.receipts
-  for all using (auth.uid() = owner_id);
-
-create policy "Own receipt items" on public.receipt_items
-  for all using (
-    exists (
-      select 1 from public.receipts r
-      where r.id = receipt_items.receipt_id and r.owner_id = auth.uid()
-    )
-  );
-
-create policy "Own settlements" on public.settlements
-  for all using (auth.uid() = owner_id);
-
+drop policy if exists "Own e-receipts by checkout email" on public.e_receipt_inbox;
 create policy "Own e-receipts by checkout email" on public.e_receipt_inbox
   for all using (
     exists (
@@ -125,3 +64,38 @@ create policy "Own e-receipts by checkout email" on public.e_receipt_inbox
       where p.id = auth.uid() and lower(p.checkout_email) = lower(e_receipt_inbox.recipient_email)
     )
   );
+
+-- Auto-create profile row when a user signs up via Google, Email, or Phone
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  base_name text;
+begin
+  base_name := coalesce(
+    new.raw_user_meta_data ->> 'full_name',
+    new.raw_user_meta_data ->> 'name',
+    split_part(coalesce(new.email, ''), '@', 1),
+    'You'
+  );
+
+  insert into public.profiles (id, display_name, zelle_handle, apple_cash_handle)
+  values (
+    new.id,
+    nullif(trim(base_name), ''),
+    coalesce(new.email, new.phone, ''),
+    coalesce(new.phone, new.email, '')
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();

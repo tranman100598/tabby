@@ -4,13 +4,16 @@ import {
   updateProfile,
   updateSettings,
 } from '../../data/store.js';
+import { getAuthState, signOut } from '../../data/auth.js';
+import { pullFromCloud, pushToCloud } from '../../data/syncEngine.js';
 import { ZELLE_BANKS } from '../../data/banks.js';
-import { escHtml } from '../../utils/format.js';
+import { avatarColorFor, escHtml, getInitials } from '../../utils/format.js';
 import { showToast } from '../toast.js';
 import { icon } from '../icons.js';
 
 /**
  * Settings Tab:
+ * - Account & Cloud Sync (Google / Email / Phone / Demo, Sync Now, Sign Out)
  * - Light Glass / OLED Dark Glass toggle (ONLY lives here!)
  * - Blue / Mint / Coral accent bubble picker
  * - Your Bank for Zelle (Amex default + 9 other banks, NO Plaid)
@@ -19,8 +22,34 @@ import { icon } from '../icons.js';
  */
 export function renderSettingsScreen(container) {
   const { settings } = getState();
+  const auth = getAuthState();
+  const user = auth.user;
   const profile = settings.profile;
   const h = profile.handles || {};
+
+  const providerLabel =
+    user?.provider === 'google'
+      ? 'Google Account'
+      : user?.provider === 'phone'
+      ? 'Phone Account'
+      : user?.provider === 'email'
+      ? 'Email Account'
+      : 'Demo Mode';
+
+  const syncBadgeHtml =
+    auth.mode === 'supabase'
+      ? auth.syncStatus === 'syncing'
+        ? `<span class="paper-badge">Syncing…</span>`
+        : auth.syncStatus === 'error'
+        ? `<span class="paper-badge" style="background:var(--red-soft);color:var(--red);">Sync Error</span>`
+        : `<span class="paper-badge paid">Cloud Synced ✓</span>`
+      : `<span class="paper-badge">Device Storage</span>`;
+
+  const avatarHtml = user?.avatarUrl
+    ? `<img src="${escHtml(user.avatarUrl)}" alt="${escHtml(user.name)}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;" />`
+    : `<div class="avatar" style="background:${avatarColorFor(user?.id || 'me')};width:44px;height:44px;font-size:15px;">${escHtml(
+        getInitials(user?.name || profile.name || 'You')
+      )}</div>`;
 
   const banksHtml = ZELLE_BANKS.map(
     (bank) => `
@@ -33,6 +62,42 @@ export function renderSettingsScreen(container) {
 
   container.innerHTML = `
     <h1 class="sr-only">Settings</h1>
+
+    <!-- Account & Cloud Sync -->
+    <section class="section-stack">
+      <div class="section-head">
+        <h2 class="section-title">Account</h2>
+        ${syncBadgeHtml}
+      </div>
+
+      <div class="glass-bubble settings-group">
+        <div style="display:flex;align-items:center;gap:12px;">
+          ${avatarHtml}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:16px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${escHtml(user?.name || profile.name || 'You')}
+            </div>
+            <div class="mono" style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${escHtml(user?.email || user?.phone || providerLabel)}
+            </div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
+              ${escHtml(providerLabel)}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;">
+          ${
+            auth.mode === 'supabase'
+              ? `<button type="button" id="btn-sync-now" class="btn btn-glass btn-sm" style="flex:1;">Sync Now</button>`
+              : ''
+          }
+          <button type="button" id="btn-sign-out" class="btn ${auth.mode === 'demo' ? 'btn-primary' : 'btn-red'} btn-sm" style="flex:1;">
+            ${auth.mode === 'demo' ? 'Sign In / Create Account' : 'Sign Out'}
+          </button>
+        </div>
+      </div>
+    </section>
 
     <!-- Appearance: Light/Dark Glass + Blue/Mint/Coral Accent -->
     <section class="section-stack">
@@ -190,6 +255,24 @@ export function renderSettingsScreen(container) {
       </div>
     </section>
   `;
+
+  // Account: Sync Now & Sign Out
+  const syncNowBtn = container.querySelector('#btn-sync-now');
+  if (syncNowBtn) {
+    syncNowBtn.addEventListener('click', async () => {
+      await pushToCloud();
+      await pullFromCloud();
+      showToast('Synced with cloud ✓', 'success');
+    });
+  }
+
+  const signOutBtn = container.querySelector('#btn-sign-out');
+  if (signOutBtn) {
+    signOutBtn.addEventListener('click', async () => {
+      await signOut();
+      showToast('Signed out', 'info');
+    });
+  }
 
   // Theme toggle
   container.querySelectorAll('[data-set-theme]').forEach((btn) => {

@@ -1,55 +1,46 @@
 # Tabby
 
-A personal/friends-focused **Liquid Glass** receipt & expense splitting PWA with **tactile thermal paper receipts**, **zero-account Guest QR claiming**, and **1-tap 5-app payment handoffs** (Zelle, Venmo, Apple Cash, Cash App, PayPal — no custom money transmission, no Plaid).
+A personal/friends-focused **Liquid Glass** receipt & expense splitting PWA with **tactile thermal paper receipts**, **zero-account Guest QR claiming**, **real user accounts & cloud sync** (Google Sign-In + Email/Phone & Password), and **1-tap 5-app payment handoffs** (Zelle, Venmo, Apple Cash, Cash App, PayPal — no custom money transmission, no Plaid).
 
 ## Highlights
 
-- **Apple iOS 26 Liquid Glass + Tactile Paper Receipt**: Light Glass (`#EEF1F6`) & OLED Dark Glass (`#000000` / `#1C1C1E`), Blue / Mint / Coral accent bubbles, SVG serrated zigzag thermal receipt edges, monospace tabular prices, and rubber `PAID ✓` stamps.
-- **Zero-Account Guest QR Mode**: Open any receipt → tap **Invite Guest QR** → generates a real scannable QR code (`?guest=<base64url>`). Friends scan with iPhone Camera, open straight in Safari with zero login, claim their items, see proportional tax + tip, download a PNG thermal receipt card (`<canvas>`), email a copy (`mailto:`), and pay the host in 1 tap.
+- **Accounts & Cloud Sync (Supabase + Offline Fallback)**:
+  - **Continue with Google** (Google Sign-In only for social OAuth).
+  - **Email + Password** OR **Phone Number + Password** sign-in and account creation.
+  - Per-user data scoping + automatic bidirectional cloud sync across iPhone & desktop when Supabase is configured, with local account fallback if you haven't connected Supabase yet.
+- **Zero-Account Guest QR Mode**: Open any receipt → tap **Invite Guest QR** → generates a real scannable QR code (`?guest=<base64url>`). Friends scan with iPhone Camera, open straight in Safari with zero login and no bottom dock, claim items, see proportional tax + tip, download a PNG thermal receipt card (`<canvas>`), email a copy (`mailto:`), and pay the host in 1 tap.
+- **Tappable Hero Balance Breakdowns**: Tap **Owed to you** or **You owe** on Balances to inspect every open bill by friend, trip/group badge, and date, with 1-tap **Nudge**, **Pay**, **✓ Received**, and **History**.
 - **5-App Payment Handoff + Auto-Return Detection**:
-  - **Zelle**: Scannable Zelle QR (supports uploading your bank's Zelle QR photo in Settings), 1-tap copy handle, and bank launcher (Amex default, Chase, Bank of America, Wells Fargo, Capital One, Citi, US Bank, PNC, Ally, Other Bank).
-  - **Venmo, Cash App, PayPal, Apple Cash (`sms:`)**: Pre-filled 1-tap deep links.
-  - **Auto-Return Sheet**: Uses `document.visibilitychange` / `window.focus` to pop *"Welcome back — Did your payment go through?"* when returning from your payment app.
-- **E-Receipt Inbox**: Personal checkout email (`alex@r.tabby.app`, editable in Settings) + shared forward email (`receipts@tabby.app`), waiting e-receipts with **Split This →** / **Solo**, plus a Test E-Receipt button.
-- **Offline-Ready PWA**: `manifest.webmanifest`, `icon.svg`, offline `sw.js`, iOS safe-area insets, and full `localStorage` persistence.
+  - **Zelle** (scannable Zelle QR with uploaded bank QR photo support, 1-tap copy, and 10 bank launchers defaulting to **Amex** — no Plaid), plus **Venmo**, **Apple Cash (`sms:`)**, **Cash App**, and **PayPal**.
+  - Real `document.visibilitychange` / `window.focus` listener pops *"Welcome back — Did your payment go through?"* when returning from your payment app.
+- **Apple iOS 26 Liquid Glass + Tactile Paper Receipt**: Light Glass & OLED Dark Glass, Blue / Mint / Coral accent bubbles, SVG serrated zigzag thermal receipt edges, monospace tabular prices, and rubber `PAID ✓` stamps.
 
 ---
 
-## Deploy to Vercel (Recommended — 2 Minutes on Phone or Desktop)
+## Connect Real Auth & Cloud Sync (Supabase — 3 Minutes)
 
-1. Go to [vercel.com/new](https://vercel.com/new) and import `tranman100598/tabby`.
-2. Vercel auto-detects Vite (`npm run build` → `dist/`) and automatically deploys `api/parse-receipt.js` as a serverless function.
-3. *(Optional)* To enable AI photo & receipt-link OCR in **Scan / Manual** and **Receipt Link**, add one Environment Variable in Vercel:
-   - `GEMINI_API_KEY` = your Google AI Studio Gemini API key.
-   - Without it, Tabby gracefully falls back to the instant editable itemized receipt builder.
-4. Click **Deploy** and open your `.vercel.app` URL on your iPhone in Safari.
-
-## Deploy to Render (Static Site)
-
-1. Go to [dashboard.render.com](https://dashboard.render.com) → **New +** → **Static Site**.
-2. Connect `tranman100598/tabby` on branch `main`.
-3. Set:
-   - **Build Command**: `npm install && npm run build`
-   - **Publish Directory**: `dist`
-4. Click **Create Static Site**.
+1. Create a free project at [supabase.com](https://supabase.com/dashboard).
+2. Open **SQL Editor** → paste and run [`supabase/schema.sql`](./supabase/schema.sql).
+3. Enable Auth Providers in Supabase (**Authentication → Providers**):
+   - **Email**: enabled by default (optional: turn off *"Confirm email"* for instant signup testing).
+   - **Phone**: toggle on if you want SMS/Phone + Password signups (configure Twilio/Vonage/MessageBird in Supabase).
+   - **Google**: toggle on, paste your Google Cloud OAuth Client ID & Secret, and set **Site URL** + **Redirect URL** under **Authentication → URL Configuration** to your Vercel domain (e.g. `https://your-tabby.vercel.app`).
+4. In **Vercel → Project Settings → Environment Variables**, add:
+   - `VITE_SUPABASE_URL` = your Supabase Project URL
+   - `VITE_SUPABASE_ANON_KEY` = your Supabase `anon` public key
+   - `GEMINI_API_KEY` = *(optional)* your Google AI Studio `AQ.` key for receipt photo/link OCR
+5. **Redeploy** on Vercel.
 
 ## Install on Your iPhone (PWA Home Screen)
 
 1. Open your deployed Tabby URL in **Safari** on iPhone.
-2. Tap the **Share** icon → **Add to Home Screen** → **Add**.
-3. Launch Tabby from your Home Screen for full-screen standalone Liquid Glass mode with Dynamic Island & Home Indicator safe-area support.
-
----
-
-## Optional Backend Templates Included
-
-- `api/parse-receipt.js` — Vercel serverless function using Gemini Flash Vision (`GEMINI_API_KEY`).
-- `backend/cloudflare-email-worker.js` — Free Cloudflare Email Worker for `*@r.tabby.app` and `receipts@tabby.app` with promo/newsletter filtering.
-- `supabase/schema.sql` — Optional PostgreSQL schema with RLS policies for future multi-device sync.
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. Launch Tabby from your Home Screen for standalone Liquid Glass mode.
 
 ## Local Development
 
 ```bash
+cp .env.example .env.local
 npm install
 npm run dev
 ```

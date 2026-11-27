@@ -3,7 +3,14 @@ import './styles/glass.css';
 import './styles/receipt.css';
 import './styles/app.css';
 
-import { applyThemeAttributes, getState, subscribe } from './data/store.js';
+import {
+  applyThemeAttributes,
+  getState,
+  setActiveUserScope,
+  subscribe,
+} from './data/store.js';
+import { getAuthState, initAuth, subscribeAuth } from './data/auth.js';
+import { startCloudSync, stopCloudSync } from './data/syncEngine.js';
 import { decodeGuestPayload } from './utils/guestCodec.js';
 import {
   initAutoReturnListeners,
@@ -14,15 +21,18 @@ import { renderBalancesScreen } from './ui/screens/balances.js';
 import { renderGroupsScreen } from './ui/screens/groups.js';
 import { renderReceiptsScreen } from './ui/screens/receipts.js';
 import { renderSettingsScreen } from './ui/screens/settings.js';
+import { renderAuthScreen } from './ui/screens/authScreen.js';
 import { openNewSplitSheet } from './ui/screens/newSplit.js';
 import { renderGuestView } from './ui/screens/guestView.js';
 import { openWelcomeBackSheet } from './ui/screens/paymentSheet.js';
+import { closeAllSheets } from './ui/modal.js';
 import { showToast } from './ui/toast.js';
 
 let activeTab = 'balances';
 let isGuestMode = false;
+let lastSignedInKey = null;
 
-function init() {
+async function init() {
   applyThemeAttributes();
 
   // Real visibilitychange / window.focus auto-return payment detector
@@ -31,7 +41,7 @@ function init() {
     openWelcomeBackSheet(handoff);
   });
 
-  // Check for stateless Zero-Account Guest QR URL (?guest=<base64url>)
+  // 1. Zero-Account Guest QR URL (?guest=<base64url>) bypasses login completely!
   const params = new URLSearchParams(window.location.search);
   const guestToken = params.get('guest');
   if (guestToken) {
@@ -47,12 +57,52 @@ function init() {
     showToast('Invalid or expired guest receipt link', 'error');
   }
 
+  // 2. React to store updates when signed in
   subscribe(() => {
-    if (!isGuestMode) renderApp();
+    if (!isGuestMode && getAuthState().user) {
+      renderApp();
+    }
   });
 
-  renderApp();
+  // 3. React to auth changes (Google Sign-In, Email/Phone + Password, Demo, Sign Out)
+  subscribeAuth((auth) => {
+    if (isGuestMode) return;
+    handleAuthTransition(auth);
+  });
+
+  await initAuth();
   registerServiceWorker();
+}
+
+function handleAuthTransition(auth) {
+  if (!auth.initialized) return;
+
+  if (!auth.user) {
+    lastSignedInKey = null;
+    stopCloudSync();
+    closeAllSheets();
+    hideDock();
+    const appEl = document.getElementById('app');
+    if (appEl) {
+      appEl.classList.remove('guest-mode');
+      renderAuthScreen(appEl);
+    }
+    return;
+  }
+
+  const nextKey = `${auth.mode}:${auth.user.id}`;
+  if (nextKey !== lastSignedInKey) {
+    lastSignedInKey = nextKey;
+    activeTab = 'balances';
+    setActiveUserScope(auth.user, { isDemo: auth.mode === 'demo' });
+    if (auth.mode === 'supabase') {
+      startCloudSync();
+    } else {
+      stopCloudSync();
+    }
+  }
+
+  renderApp();
 }
 
 function navigateTo(tab) {
@@ -65,7 +115,7 @@ function navigateTo(tab) {
 function renderApp() {
   const appEl = document.getElementById('app');
   if (!appEl) return;
-  appEl.classList.remove('guest-mode');
+  appEl.classList.remove('guest-mode', 'auth-mode');
 
   const state = getState();
 
