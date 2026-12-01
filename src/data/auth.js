@@ -238,8 +238,10 @@ export async function createAccount({ name, channel, identifier, password }) {
 
     return {
       needsVerification: true,
+      channel: isPhone ? 'phone' : 'email',
+      phone: isPhone ? normalizedId : '',
       message: isPhone
-        ? `Account created! Enter the verification code sent to ${normalizedId} or sign in once verified.`
+        ? `Enter the 6-digit code sent to ${normalizedId}`
         : `Account created! Check ${normalizedId} for your confirmation link, then sign in.`,
     };
   }
@@ -289,6 +291,65 @@ export async function createAccount({ name, channel, identifier, password }) {
 }
 
 /**
+ * Verify 6-digit SMS OTP code sent via Twilio / Supabase Phone Auth.
+ */
+export async function verifyPhoneOtp({ phone, token }) {
+  const normalized = normalizePhone(phone);
+  const digits = String(token || '').replace(/\D/g, '');
+  if (digits.length !== 6) {
+    throw new Error('Please enter the 6-digit SMS code.');
+  }
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase is not configured on this deployment.');
+  }
+
+  const sb = getSupabase();
+  const { data, error } = await sb.auth.verifyOtp({
+    phone: normalized,
+    token: digits,
+    type: 'sms',
+  });
+  if (error) {
+    throw new Error(error.message || 'Invalid or expired code. Try resending.');
+  }
+
+  const userObj = data?.user || data?.session?.user;
+  if (!userObj) {
+    throw new Error('Verification succeeded but no session was returned. Try signing in.');
+  }
+
+  clearLocalSession();
+  authState = {
+    initialized: true,
+    user: mapSupabaseUser(userObj),
+    mode: 'supabase',
+    syncStatus: 'idle',
+    lastSyncedAt: null,
+  };
+  notifyAuth();
+  return authState.user;
+}
+
+/**
+ * Resend 6-digit SMS verification code for a phone signup.
+ */
+export async function resendPhoneOtp(phone) {
+  const normalized = normalizePhone(phone);
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase is not configured on this deployment.');
+  }
+  const sb = getSupabase();
+  const { error } = await sb.auth.resend({
+    type: 'sms',
+    phone: normalized,
+  });
+  if (error) {
+    throw new Error(error.message || 'Could not resend verification code.');
+  }
+  return true;
+}
+
+/**
  * Sign In with Email + Password OR Phone + Password.
  */
 export async function signInWithPassword({ channel, identifier, password }) {
@@ -310,7 +371,22 @@ export async function signInWithPassword({ channel, identifier, password }) {
       ? { phone: normalizedId, password: cleanPass }
       : { email: normalizedId, password: cleanPass };
     const { data, error } = await sb.auth.signInWithPassword(creds);
-    if (error) throw new Error(error.message || 'Invalid credentials');
+    if (error) {
+      if (isPhone && /phone not confirmed/i.test(error.message || '')) {
+        try {
+          await sb.auth.resend({ type: 'sms', phone: normalizedId });
+        } catch {
+          // still let user enter an already-sent code
+        }
+        return {
+          needsVerification: true,
+          channel: 'phone',
+          phone: normalizedId,
+          message: `Your phone isn't verified yet. Enter the 6-digit code sent to ${normalizedId}.`,
+        };
+      }
+      throw new Error(error.message || 'Invalid credentials');
+    }
 
     authState = {
       initialized: true,
@@ -320,7 +396,7 @@ export async function signInWithPassword({ channel, identifier, password }) {
       lastSyncedAt: null,
     };
     notifyAuth();
-    return authState.user;
+    return { needsVerification: false, user: authState.user };
   }
 
   // Local account verification
@@ -351,7 +427,7 @@ export async function signInWithPassword({ channel, identifier, password }) {
     lastSyncedAt: null,
   };
   notifyAuth();
-  return user;
+  return { needsVerification: false, user };
 }
 
 /**

@@ -165,6 +165,17 @@
   line-height: 1.4;
 }
 
+.otp-input {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.42em;
+  text-align: center;
+  padding: 15px 12px 15px 22px;
+  border-radius: var(--radius-md);
+}
+
 /* Section Labels (Clean, Zero Top-Nav Clutter) */
 .section-head {
   display: flex;

@@ -1,8 +1,10 @@
 import {
   createAccount,
   enterDemoMode,
+  resendPhoneOtp,
   signInWithGoogle,
   signInWithPassword,
+  verifyPhoneOtp,
 } from '../../data/auth.js';
 import { isSupabaseConfigured } from '../../data/supabaseClient.js';
 import { escHtml } from '../../utils/format.js';
@@ -20,7 +22,8 @@ const GOOGLE_G_SVG = `
 /**
  * Liquid Glass Auth Screen:
  * - Google Sign-In ONLY (social provider)
- * - Plus Email + Password OR Phone Number + Password for Sign In & Account Creation
+ * - Email + Password OR Phone Number + Password for Sign In & Account Creation
+ * - 6-Digit SMS OTP Verification screen with native iOS autocomplete="one-time-code" AutoFill
  */
 export function renderAuthScreen(container) {
   let mode = 'signin'; // 'signin' | 'signup'
@@ -33,9 +36,175 @@ export function renderAuthScreen(container) {
   let draftIdentifier = '';
   let draftPassword = '';
 
+  // 6-digit SMS verification state
+  let pendingPhoneVerify = null; // { phone: '+14155550199' }
+  let otpCode = '';
+  let resendCooldown = 0;
+  let cooldownTimer = null;
+
   const cloudReady = isSupabaseConfigured();
 
+  const stopCooldown = () => {
+    if (cooldownTimer) {
+      window.clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+    resendCooldown = 0;
+  };
+
+  const startCooldown = (seconds = 30) => {
+    stopCooldown();
+    resendCooldown = seconds;
+    cooldownTimer = window.setInterval(() => {
+      resendCooldown = Math.max(0, resendCooldown - 1);
+      const resendBtn = container.querySelector('#btn-resend-otp');
+      if (resendBtn) {
+        resendBtn.disabled = resendCooldown > 0 || busy;
+        resendBtn.textContent =
+          resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend SMS Code';
+      }
+      if (resendCooldown <= 0) stopCooldown();
+    }, 1000);
+  };
+
+  const submitOtpVerification = async () => {
+    if (!pendingPhoneVerify || busy) return;
+    const digits = otpCode.replace(/\D/g, '');
+    if (digits.length !== 6) {
+      errorMsg = 'Enter all 6 digits from your SMS message.';
+      render();
+      return;
+    }
+    errorMsg = '';
+    infoMsg = '';
+    busy = true;
+    render();
+    try {
+      const user = await verifyPhoneOtp({
+        phone: pendingPhoneVerify.phone,
+        token: digits,
+      });
+      stopCooldown();
+      showToast(`Phone verified — welcome, ${user.name}!`, 'success');
+    } catch (err) {
+      errorMsg = err?.message || 'Verification failed. Please try again.';
+      busy = false;
+      render();
+    }
+  };
+
+  const renderOtpScreen = () => {
+    container.classList.add('auth-mode');
+    container.innerHTML = `
+      <div class="auth-stage">
+        <div class="auth-brand">
+          <img src="/icon.svg" alt="Tabby" class="auth-logo" />
+          <h1 class="auth-heading">Verify Phone</h1>
+          <p class="auth-tagline">
+            We texted a 6-digit code to <strong class="mono">${escHtml(pendingPhoneVerify.phone)}</strong>
+          </p>
+        </div>
+
+        <div class="glass-bubble auth-card">
+          ${
+            errorMsg
+              ? `<div class="auth-banner error" role="alert">${escHtml(errorMsg)}</div>`
+              : ''
+          }
+          ${
+            infoMsg
+              ? `<div class="auth-banner info" role="status">${escHtml(infoMsg)}</div>`
+              : ''
+          }
+
+          <form id="otp-verify-form" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="field">
+              <label class="field-label" for="auth-otp-input" style="text-align:center;">
+                6-Digit SMS Verification Code
+              </label>
+              <input
+                id="auth-otp-input"
+                class="input otp-input"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="6"
+                autocomplete="one-time-code"
+                autofocus
+                required
+                placeholder="••••••"
+                value="${escHtml(otpCode)}"
+              />
+            </div>
+
+            <button type="submit" id="btn-verify-otp" class="btn btn-primary btn-block" style="padding:14px 18px;" ${busy ? 'disabled' : ''}>
+              ${busy ? 'Verifying…' : 'Verify & Continue'}
+            </button>
+
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btn-resend-otp" class="btn btn-glass btn-sm" style="flex:1;" ${resendCooldown > 0 || busy ? 'disabled' : ''}>
+                ${resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend SMS Code'}
+              </button>
+              <button type="button" id="btn-otp-back" class="btn btn-soft btn-sm" style="flex:1;" ${busy ? 'disabled' : ''}>
+                ← Back
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const otpInput = container.querySelector('#auth-otp-input');
+    otpInput.focus();
+    otpInput.addEventListener('input', () => {
+      const clean = otpInput.value.replace(/\D/g, '').slice(0, 6);
+      if (otpInput.value !== clean) otpInput.value = clean;
+      otpCode = clean;
+      if (clean.length === 6) {
+        submitOtpVerification();
+      }
+    });
+
+    container.querySelector('#otp-verify-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitOtpVerification();
+    });
+
+    container.querySelector('#btn-resend-otp').addEventListener('click', async () => {
+      if (resendCooldown > 0 || busy) return;
+      errorMsg = '';
+      infoMsg = '';
+      busy = true;
+      render();
+      try {
+        await resendPhoneOtp(pendingPhoneVerify.phone);
+        infoMsg = `Sent a fresh 6-digit code to ${pendingPhoneVerify.phone}.`;
+        busy = false;
+        startCooldown(30);
+        render();
+      } catch (err) {
+        errorMsg = err?.message || 'Could not resend SMS code.';
+        busy = false;
+        render();
+      }
+    });
+
+    container.querySelector('#btn-otp-back').addEventListener('click', () => {
+      stopCooldown();
+      pendingPhoneVerify = null;
+      otpCode = '';
+      errorMsg = '';
+      infoMsg = '';
+      render();
+    });
+  };
+
   const render = () => {
+    if (pendingPhoneVerify) {
+      renderOtpScreen();
+      return;
+    }
+
     container.classList.add('auth-mode');
     container.innerHTML = `
       <div class="auth-stage">
@@ -236,20 +405,36 @@ export function renderAuthScreen(container) {
             password: draftPassword,
           });
           if (result.needsVerification) {
-            infoMsg = result.message;
-            mode = 'signin';
             busy = false;
+            if (result.channel === 'phone' && result.phone) {
+              pendingPhoneVerify = { phone: result.phone };
+              otpCode = '';
+              infoMsg = '';
+              startCooldown(30);
+            } else {
+              infoMsg = result.message;
+              mode = 'signin';
+            }
             render();
             return;
           }
           showToast(`Welcome to Tabby, ${result.user.name}!`, 'success');
         } else {
-          const user = await signInWithPassword({
+          const result = await signInWithPassword({
             channel,
             identifier: draftIdentifier,
             password: draftPassword,
           });
-          showToast(`Welcome back, ${user.name}!`, 'success');
+          if (result.needsVerification && result.channel === 'phone' && result.phone) {
+            busy = false;
+            pendingPhoneVerify = { phone: result.phone };
+            otpCode = '';
+            infoMsg = result.message || '';
+            startCooldown(30);
+            render();
+            return;
+          }
+          showToast(`Welcome back, ${result.user.name}!`, 'success');
         }
       } catch (err) {
         errorMsg = err?.message || 'Authentication failed.';
