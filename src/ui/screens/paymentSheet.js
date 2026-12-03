@@ -16,7 +16,8 @@ import { icon } from '../icons.js';
 
 /**
  * Open the 5-App Payment Handoff sheet (Zelle, Venmo, Cash App, PayPal, Apple Cash).
- * Works in both Host Mode (paying a friend) and Zero-Account Guest Mode (paying the host).
+ * Uses real <a> Universal Links so iOS Safari / Home Screen PWAs never block launches
+ * and open native banking/payment apps directly when installed.
  */
 export function openPaymentHandoffSheet({
   recipientId = null,
@@ -33,10 +34,10 @@ export function openPaymentHandoffSheet({
   const bankLaunchUrl = getZelleBankLaunchUrl(settings.zelleBank, settings.customBankUrl);
 
   const zelleHandle = handles?.zelle || '';
-  const venmoLink = buildVenmoLink(handles?.venmo, amount, note);
-  const cashAppLink = buildCashAppLink(handles?.cashApp, amount);
-  const paypalLink = buildPayPalLink(handles?.paypal, amount);
-  const appleCashLink = buildAppleCashSmsLink(handles?.appleCash, amount, note);
+  const venmoUrl = buildVenmoLink(handles?.venmo, amount, note);
+  const cashAppUrl = buildCashAppLink(handles?.cashApp, amount);
+  const paypalUrl = buildPayPalLink(handles?.paypal, amount);
+  const appleCashUrl = buildAppleCashSmsLink(handles?.appleCash, amount, note);
 
   const sheet = openSheet({
     id: 'payment-handoff-sheet',
@@ -90,9 +91,16 @@ export function openPaymentHandoffSheet({
           }
 
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="btn-launch-bank">
+            <a
+              href="${escHtml(bankLaunchUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary btn-sm"
+              style="flex:1;text-decoration:none;"
+              id="btn-launch-bank"
+            >
               ${icon('external', 14)} Open ${escHtml(selectedBank.name)} for Zelle
-            </button>
+            </a>
           </div>
         </div>
 
@@ -107,8 +115,8 @@ export function openPaymentHandoffSheet({
               </div>
             </div>
             ${
-              venmoLink
-                ? `<button type="button" class="btn btn-accent-soft btn-sm" data-pay-method="Venmo" data-pay-url="${escHtml(venmoLink.deepLink)}" data-fallback-url="${escHtml(venmoLink.webFallback)}">Pay ${fmtMoney(amount)}</button>`
+              venmoUrl
+                ? `<a href="${escHtml(venmoUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-sm" style="text-decoration:none;" data-pay-method="Venmo">Pay ${fmtMoney(amount)}</a>`
                 : `<span style="font-size:12px;color:var(--text-muted);">Add handle</span>`
             }
           </div>
@@ -125,8 +133,8 @@ export function openPaymentHandoffSheet({
               </div>
             </div>
             ${
-              appleCashLink
-                ? `<button type="button" class="btn btn-accent-soft btn-sm" data-pay-method="Apple Cash" data-pay-url="${escHtml(appleCashLink)}">Messages</button>`
+              appleCashUrl
+                ? `<a href="${escHtml(appleCashUrl)}" class="btn btn-accent-soft btn-sm" style="text-decoration:none;" data-pay-method="Apple Cash">Messages</a>`
                 : `<span style="font-size:12px;color:var(--text-muted);">Add phone</span>`
             }
           </div>
@@ -143,8 +151,8 @@ export function openPaymentHandoffSheet({
               </div>
             </div>
             ${
-              cashAppLink
-                ? `<button type="button" class="btn btn-accent-soft btn-sm" data-pay-method="Cash App" data-pay-url="${escHtml(cashAppLink)}" data-open-tab="1">Pay ${fmtMoney(amount)}</button>`
+              cashAppUrl
+                ? `<a href="${escHtml(cashAppUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-sm" style="text-decoration:none;" data-pay-method="Cash App">Pay ${fmtMoney(amount)}</a>`
                 : `<span style="font-size:12px;color:var(--text-muted);">Add $cashtag</span>`
             }
           </div>
@@ -161,8 +169,8 @@ export function openPaymentHandoffSheet({
               </div>
             </div>
             ${
-              paypalLink
-                ? `<button type="button" class="btn btn-accent-soft btn-sm" data-pay-method="PayPal" data-pay-url="${escHtml(paypalLink)}" data-open-tab="1">Pay ${fmtMoney(amount)}</button>`
+              paypalUrl
+                ? `<a href="${escHtml(paypalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-sm" style="text-decoration:none;" data-pay-method="PayPal">Pay ${fmtMoney(amount)}</a>`
                 : `<span style="font-size:12px;color:var(--text-muted);">Add handle</span>`
             }
           </div>
@@ -200,11 +208,11 @@ export function openPaymentHandoffSheet({
         });
       }
 
-      // Launch configured Bank for Zelle
-      const bankBtn = entry.bodyEl.querySelector('#btn-launch-bank');
-      if (bankBtn) {
-        bankBtn.addEventListener('click', async () => {
-          if (zelleHandle) await copyText(zelleHandle);
+      // Launch configured Bank for Zelle (native <a> navigation never blocked on iOS!)
+      const bankLink = entry.bodyEl.querySelector('#btn-launch-bank');
+      if (bankLink) {
+        bankLink.addEventListener('click', () => {
+          if (zelleHandle) copyText(zelleHandle);
           armPaymentHandoff({
             recipientId,
             recipientName,
@@ -219,19 +227,14 @@ export function openPaymentHandoffSheet({
               : `Opening ${selectedBank.name}`,
             'info'
           );
-          window.open(bankLaunchUrl, '_blank', 'noopener,noreferrer');
-          entry.close();
+          window.setTimeout(() => entry.close(), 120);
         });
       }
 
-      // Venmo / Apple Cash / Cash App / PayPal buttons
-      entry.bodyEl.querySelectorAll('[data-pay-method]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const method = btn.getAttribute('data-pay-method');
-          const url = btn.getAttribute('data-pay-url');
-          const fallbackUrl = btn.getAttribute('data-fallback-url');
-          const openNewTab = btn.getAttribute('data-open-tab') === '1';
-
+      // Venmo / Apple Cash / Cash App / PayPal native links
+      entry.bodyEl.querySelectorAll('[data-pay-method]').forEach((link) => {
+        link.addEventListener('click', () => {
+          const method = link.getAttribute('data-pay-method');
           armPaymentHandoff({
             recipientId,
             recipientName,
@@ -240,21 +243,8 @@ export function openPaymentHandoffSheet({
             receiptId,
             onConfirmed,
           });
-
           showToast(`Opening ${method}…`, 'info');
-          if (openNewTab) {
-            window.open(url, '_blank', 'noopener,noreferrer');
-          } else {
-            window.location.href = url;
-            if (fallbackUrl) {
-              window.setTimeout(() => {
-                if (document.visibilityState === 'visible') {
-                  window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
-                }
-              }, 900);
-            }
-          }
-          entry.close();
+          window.setTimeout(() => entry.close(), 120);
         });
       });
 

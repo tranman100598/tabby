@@ -2,7 +2,7 @@ import { getBankById } from '../data/banks.js';
 import { copyText, fmtMoney } from './format.js';
 
 /**
- * Payment deep links for all 5 apps (Zelle, Venmo, Apple Cash, Cash App, PayPal)
+ * Payment links for all 5 apps (Zelle, Venmo, Apple Cash, Cash App, PayPal)
  * plus friendly $0 Nudge (Web Share API / sms:) and real visibilitychange/focus auto-return detector.
  */
 
@@ -13,36 +13,52 @@ export function cleanHandle(handle, prefix = '') {
   return val;
 }
 
+function cleanSmsRecipient(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  // Preserve iMessage email addresses as-is
+  if (val.includes('@')) return val;
+  // Strip spaces, dashes, and parentheses from phone numbers for iOS Messages
+  return val.replace(/[^0-9+]/g, '');
+}
+
+/**
+ * Venmo Universal Link: opens the native Venmo app when installed on iOS/Android
+ * and falls back cleanly to Venmo web without triggering an invalid-address error.
+ */
 export function buildVenmoLink(handle, amount, note) {
-  const user = cleanHandle(handle, '@');
+  const user = cleanHandle(handle, '@')
+    .replace(/^https?:\/\/(www\.)?(account\.)?venmo\.com\/(u\/)?/i, '')
+    .replace(/\/+$/, '');
   if (!user) return null;
   const amt = (Number(amount) || 0).toFixed(2);
   const encodedNote = encodeURIComponent(note || 'Tabby split');
-  return {
-    deepLink: `venmo://paycharge?txn=pay&recipients=${encodeURIComponent(user)}&amount=${amt}&note=${encodedNote}`,
-    webFallback: `https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${amt}&note=${encodedNote}`,
-  };
+  return `https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${amt}&note=${encodedNote}&audience=private`;
 }
 
 export function buildCashAppLink(handle, amount) {
-  const tag = cleanHandle(handle, '$');
+  const tag = cleanHandle(handle, '$')
+    .replace(/^https?:\/\/(www\.)?cash\.app\/\$?/i, '')
+    .replace(/\/+$/, '');
   if (!tag) return null;
   const amt = (Number(amount) || 0).toFixed(2);
   return `https://cash.app/$${encodeURIComponent(tag)}/${amt}`;
 }
 
 export function buildPayPalLink(handle, amount) {
-  const user = cleanHandle(handle, '@').replace(/^https?:\/\/(www\.)?paypal\.me\//i, '');
+  const user = cleanHandle(handle, '@')
+    .replace(/^https?:\/\/(www\.)?paypal\.me\//i, '')
+    .replace(/\/+$/, '');
   if (!user) return null;
   const amt = (Number(amount) || 0).toFixed(2);
   return `https://paypal.me/${encodeURIComponent(user)}/${amt}`;
 }
 
 export function buildAppleCashSmsLink(phoneOrEmail, amount, note) {
-  const target = String(phoneOrEmail || '').trim();
+  const target = cleanSmsRecipient(phoneOrEmail);
   if (!target) return null;
   const body = `Sending ${fmtMoney(amount)} via Apple Cash for ${note || 'our Tabby split'}!`;
-  return `sms:${encodeURIComponent(target)}&body=${encodeURIComponent(body)}`;
+  return `sms:${target}?&body=${encodeURIComponent(body)}`;
 }
 
 export function getZelleBankLaunchUrl(bankId, customBankUrl) {
@@ -86,12 +102,10 @@ export async function sendFriendlyNudge({ friendName, phone, amount, myHandles, 
     }
   }
 
-  if (phone) {
-    const cleanPhone = String(phone).replace(/[^0-9+]/g, '');
-    if (cleanPhone) {
-      window.location.href = `sms:${cleanPhone}&body=${encodeURIComponent(text)}`;
-      return { method: 'sms', text };
-    }
+  const cleanPhone = cleanSmsRecipient(phone);
+  if (cleanPhone && !cleanPhone.includes('@')) {
+    window.location.href = `sms:${cleanPhone}?&body=${encodeURIComponent(text)}`;
+    return { method: 'sms', text };
   }
 
   await copyText(text);
