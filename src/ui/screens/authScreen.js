@@ -1,6 +1,5 @@
 import {
   createAccount,
-  enterDemoMode,
   resendPhoneOtp,
   signInWithGoogle,
   signInWithPassword,
@@ -314,14 +313,11 @@ export function renderAuthScreen(container) {
         </div>
 
         <div class="auth-footer">
-          <button type="button" id="btn-explore-demo" class="btn btn-glass btn-sm">
-            Try Demo Data Without Account
-          </button>
           <div class="auth-sync-hint">
             ${
               cloudReady
-                ? 'Cloud sync connected via Supabase'
-                : 'Local accounts active now • Add Supabase env vars on Vercel for Google Sign-In & cloud sync'
+                ? 'Synced securely across your devices'
+                : 'Add Supabase env vars in Vercel to enable Google Sign-In & cloud sync'
             }
           </div>
         </div>
@@ -441,12 +437,6 @@ export function renderAuthScreen(container) {
         busy = false;
         render();
       }
-    });
-
-    // Explore Demo button
-    container.querySelector('#btn-explore-demo').addEventListener('click', () => {
-      enterDemoMode();
-      showToast('Exploring Tabby with sample data', 'info');
     });
   };
 

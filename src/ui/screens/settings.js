@@ -1,6 +1,6 @@
 import {
+  clearAllData,
   getState,
-  resetSampleData,
   updateProfile,
   updateSettings,
 } from '../../data/store.js';
@@ -13,12 +13,12 @@ import { icon } from '../icons.js';
 
 /**
  * Settings Tab:
- * - Account & Cloud Sync (Google / Email / Phone / Demo, Sync Now, Sign Out)
+ * - Account & Cloud Sync (Google / Email / Phone, Sync Now, Sign Out)
  * - Light Glass / OLED Dark Glass toggle (ONLY lives here!)
  * - Blue / Mint / Coral accent bubble picker
  * - Your Bank for Zelle (Amex default + 9 other banks, NO Plaid)
  * - Editable Profile, Personal E-Receipt Email & 5 Payout Handles + Zelle QR photo upload
- * - Reset Sample Data
+ * - Clear All Data
  */
 export function renderSettingsScreen(container) {
   const { settings } = getState();
@@ -32,9 +32,7 @@ export function renderSettingsScreen(container) {
       ? 'Google Account'
       : user?.provider === 'phone'
       ? 'Phone Account'
-      : user?.provider === 'email'
-      ? 'Email Account'
-      : 'Demo Mode';
+      : 'Email Account';
 
   const syncBadgeHtml =
     auth.mode === 'supabase'
@@ -92,8 +90,8 @@ export function renderSettingsScreen(container) {
               ? `<button type="button" id="btn-sync-now" class="btn btn-glass btn-sm" style="flex:1;">Sync Now</button>`
               : ''
           }
-          <button type="button" id="btn-sign-out" class="btn ${auth.mode === 'demo' ? 'btn-primary' : 'btn-red'} btn-sm" style="flex:1;">
-            ${auth.mode === 'demo' ? 'Sign In / Create Account' : 'Sign Out'}
+          <button type="button" id="btn-sign-out" class="btn btn-red btn-sm" style="flex:1;">
+            Sign Out
           </button>
         </div>
       </div>
@@ -247,10 +245,10 @@ export function renderSettingsScreen(container) {
       <div class="glass-bubble settings-group">
         <div class="settings-row">
           <div class="settings-row-info">
-            <span class="settings-row-title">Reset Sample Data</span>
-            <span class="settings-row-sub">Restores demo friends, groups, receipts &amp; e-receipts</span>
+            <span class="settings-row-title">Clear All Bills &amp; Friends</span>
+            <span class="settings-row-sub">Removes all bills, groups &amp; friends (keeps your profile &amp; handles)</span>
           </div>
-          <button type="button" id="btn-reset-sample" class="btn btn-red btn-sm">Reset</button>
+          <button type="button" id="btn-clear-all-data" class="btn btn-red btn-sm">Clear</button>
         </div>
       </div>
     </section>
@@ -348,10 +346,22 @@ export function renderSettingsScreen(container) {
     showToast('Saved profile & payout handles ✓', 'success');
   });
 
-  // Reset Sample Data
-  container.querySelector('#btn-reset-sample').addEventListener('click', () => {
-    resetSampleData();
-    showToast('Sample data restored ✓', 'success');
+  // Clear All Data (two-tap confirmation to avoid accidental wipes)
+  const clearBtn = container.querySelector('#btn-clear-all-data');
+  let armedClear = false;
+  clearBtn.addEventListener('click', () => {
+    if (!armedClear) {
+      armedClear = true;
+      clearBtn.textContent = 'Confirm Clear';
+      showToast('Tap "Confirm Clear" again to erase bills & friends', 'info');
+      window.setTimeout(() => {
+        armedClear = false;
+        if (clearBtn.isConnected) clearBtn.textContent = 'Clear';
+      }, 4000);
+      return;
+    }
+    clearAllData();
+    showToast('Cleared all bills, groups & friends', 'info');
   });
 }
 

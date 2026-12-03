@@ -2,7 +2,6 @@ import {
   getFriendBalances,
   getHeroTotals,
   getState,
-  resetSampleData,
   settleWithFriend,
 } from '../../data/store.js';
 import {
@@ -76,10 +75,7 @@ export function renderBalancesScreen(container, { onNavigate }) {
         <div class="glass-bubble empty-state">
           <div style="font-weight:650;color:var(--text);">No friends added yet</div>
           <div style="font-size:12.5px;color:var(--text-secondary);">Add a friend or tap + below to split your first bill.</div>
-          <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;justify-content:center;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-empty-add-friend">${icon('userPlus', 15)} Add Friend</button>
-            <button type="button" class="btn btn-glass btn-sm" id="btn-empty-load-demo">Load Demo Data</button>
-          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-empty-add-friend" style="margin-top:4px;">${icon('userPlus', 15)} Add Friend</button>
         </div>
       `
       : `
@@ -218,13 +214,6 @@ export function renderBalancesScreen(container, { onNavigate }) {
   const emptyAddBtn = container.querySelector('#btn-empty-add-friend');
   if (emptyAddBtn) {
     emptyAddBtn.addEventListener('click', () => openFriendEditorSheet());
-  }
-  const emptyDemoBtn = container.querySelector('#btn-empty-load-demo');
-  if (emptyDemoBtn) {
-    emptyDemoBtn.addEventListener('click', () => {
-      resetSampleData();
-      showToast('Loaded sample friends & receipts ✓', 'success');
-    });
   }
 
   // Tap Friend -> History & Detail sheet

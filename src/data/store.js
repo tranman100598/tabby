@@ -1,12 +1,11 @@
-import { createSampleState } from './sampleData.js';
 import { computeReceiptBreakdown } from '../utils/receiptMath.js';
 import { round2, uid } from '../utils/format.js';
 
 const BASE_STORAGE_KEY = 'tabby_state_v1';
 
 const listeners = new Set();
-let activeStorageKey = `${BASE_STORAGE_KEY}_demo`;
-let state = createSampleState();
+let activeStorageKey = `${BASE_STORAGE_KEY}_default`;
+let state = createBlankUserState();
 
 export function createBlankUserState(user = {}) {
   const displayName = String(user.name || 'You').trim() || 'You';
@@ -82,12 +81,10 @@ function loadStateForKey(storageKey, fallbackFactory) {
   }
 }
 
-export function setActiveUserScope(user, { isDemo = false } = {}) {
-  const uidSafe = user?.id ? String(user.id).replace(/[^a-zA-Z0-9_-]/g, '_') : 'demo';
+export function setActiveUserScope(user) {
+  const uidSafe = user?.id ? String(user.id).replace(/[^a-zA-Z0-9_-]/g, '_') : 'default';
   activeStorageKey = `${BASE_STORAGE_KEY}_${uidSafe}`;
-  state = loadStateForKey(activeStorageKey, () =>
-    isDemo ? createSampleState() : createBlankUserState(user)
-  );
+  state = loadStateForKey(activeStorageKey, () => createBlankUserState(user));
   applyThemeAttributes();
   listeners.forEach((fn) => fn(state));
 }
@@ -562,70 +559,14 @@ export function convertEReceiptToBill(eReceiptId) {
   return receipt;
 }
 
-const SIMULATED_ERECEIPTS = [
-  {
-    merchant: 'Sweetgreen',
-    provider: 'Square',
-    tax: 3.92,
-    tipPct: 15,
-    items: [
-      { name: 'Harvest Bowl', price: 16.95 },
-      { name: 'Crispy Rice Bowl', price: 16.45 },
-      { name: 'Hibiscus Clover Tea ×2', price: 9.5 },
-    ],
-  },
-  {
-    merchant: 'Foreign Cinema',
-    provider: 'Toast',
-    tax: 10.85,
-    tipPct: 20,
-    items: [
-      { name: 'Pacific Oysters (Half Doz)', price: 24.0 },
-      { name: 'Roast Organic Chicken', price: 38.0 },
-      { name: 'Warm Curry Dates & Pistachios', price: 15.0 },
-      { name: 'House Champagne Split', price: 46.0 },
-    ],
-  },
-  {
-    merchant: 'Philz Coffee',
-    provider: 'Clover',
-    tax: 2.15,
-    tipPct: 15,
-    items: [
-      { name: 'Mint Mojito Iced Coffee', price: 6.75 },
-      { name: 'Tesora Large', price: 5.95 },
-      { name: 'Avocado Toast', price: 10.5 },
-    ],
-  },
-];
-
-let simCursor = 0;
-export function simulateIncomingEReceipt() {
-  const tpl = SIMULATED_ERECEIPTS[simCursor % SIMULATED_ERECEIPTS.length];
-  simCursor += 1;
-  const er = {
-    id: uid('er'),
-    merchant: tpl.merchant,
-    provider: tpl.provider,
-    receivedAt: new Date().toISOString(),
-    sourceEmail:
-      simCursor % 2 === 1
-        ? state.settings.profile.checkoutEmail || 'alex@r.tabby.app'
-        : 'receipts@tabby.app',
-    tax: tpl.tax,
-    tipPct: tpl.tipPct,
-    items: tpl.items.map((it) => ({ id: uid('eri'), name: it.name, price: it.price })),
+export function clearAllData() {
+  state = {
+    ...state,
+    friends: [],
+    groups: [],
+    receipts: [],
+    eReceipts: [],
+    settlements: [],
   };
-  state.eReceipts.unshift(er);
-  notify();
-  return er;
-}
-
-export function resetSampleData() {
-  const theme = state.settings.theme;
-  const accent = state.settings.accent;
-  state = createSampleState();
-  state.settings.theme = theme;
-  state.settings.accent = accent;
   notify();
 }

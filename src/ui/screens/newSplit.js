@@ -328,19 +328,10 @@ export function openNewSplitSheet({ defaultGroupId = '', defaultMemberIds = null
                 throw new Error('No items returned');
               }
             } catch {
-              // Graceful editable fallback when running locally without GEMINI_API_KEY
               const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-              draftMerchant = draftMerchant || (baseName ? `${baseName}` : 'Scanned Receipt');
-              if (draftItems.every((d) => !d.name && !d.price)) {
-                draftItems = [
-                  { id: uid('di'), name: 'Entree 1', price: '24.00' },
-                  { id: uid('di'), name: 'Shared Appetizer', price: '16.50' },
-                  { id: uid('di'), name: 'Drinks ×2', price: '18.00' },
-                ];
-                draftTax = 5.15;
-              }
+              if (!draftMerchant && baseName) draftMerchant = baseName;
               scanStatus =
-                'Photo attached! Add GEMINI_API_KEY on Vercel for auto-OCR, or edit the pre-filled items below.';
+                'Could not auto-read items from this photo — enter or adjust the items manually below.';
             } finally {
               isParsing = false;
               rerender();
@@ -373,7 +364,7 @@ export function openNewSplitSheet({ defaultGroupId = '', defaultMemberIds = null
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url: urlStr }),
               });
-              if (!res.ok) throw new Error('Link parse fallback');
+              if (!res.ok) throw new Error('Link parse failed');
               const data = await res.json();
               if (data && Array.isArray(data.items) && data.items.length > 0) {
                 draftMerchant = data.merchant || `${provider} Receipt`;
@@ -385,18 +376,11 @@ export function openNewSplitSheet({ defaultGroupId = '', defaultMemberIds = null
                 }));
                 scanStatus = `Imported ${draftItems.length} items from ${provider}!`;
               } else {
-                throw new Error('Fallback');
+                throw new Error('No items found');
               }
             } catch {
-              draftMerchant = draftMerchant || `${provider} Receipt`;
-              if (draftItems.every((d) => !d.name && !d.price)) {
-                draftItems = [
-                  { id: uid('di'), name: 'Main Dish', price: '22.00' },
-                  { id: uid('di'), name: 'Side / Drink', price: '9.50' },
-                ];
-                draftTax = 2.75;
-              }
-              scanStatus = `Linked ${provider} URL — confirm merchant & line items below.`;
+              if (!draftMerchant) draftMerchant = `${provider} Receipt`;
+              scanStatus = `Saved ${provider} link — enter the line items manually below.`;
             } finally {
               isParsing = false;
               rerender();

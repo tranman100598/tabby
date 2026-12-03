@@ -2,7 +2,6 @@ import {
   convertEReceiptToBill,
   dismissEReceipt,
   getState,
-  simulateIncomingEReceipt,
 } from '../../data/store.js';
 import { computeReceiptBreakdown } from '../../utils/receiptMath.js';
 import { copyText, escHtml, fmtMoney, fmtShortDate, round2 } from '../../utils/format.js';
@@ -12,7 +11,7 @@ import { openReceiptModal } from './receiptModal.js';
 
 export function renderReceiptsScreen(container) {
   const state = getState();
-  const personalEmail = state.settings.profile.checkoutEmail || 'alex@r.tabby.app';
+  const personalEmail = state.settings.profile.checkoutEmail || 'you@r.tabby.app';
   const sharedEmail = 'receipts@tabby.app';
   const waiting = state.eReceipts || [];
   const bills = state.receipts || [];
@@ -22,7 +21,7 @@ export function renderReceiptsScreen(container) {
       ? `
         <div class="glass-bubble empty-state">
           <div>No waiting e-receipts right now.</div>
-          <span style="font-size:12px;color:var(--text-muted);">Give <code>${escHtml(personalEmail)}</code> at checkout or tap Test below.</span>
+          <span style="font-size:12px;color:var(--text-muted);">Give <code>${escHtml(personalEmail)}</code> at checkout or forward receipts to <code>${escHtml(sharedEmail)}</code>.</span>
         </div>
       `
       : waiting
@@ -119,9 +118,6 @@ export function renderReceiptsScreen(container) {
     <section class="section-stack">
       <div class="section-head">
         <h2 class="section-title">Waiting to Split (${waiting.length})</h2>
-        <button type="button" id="btn-sim-ereceipt" class="btn btn-glass btn-xs">
-          ${icon('sparkle', 13)} Test E-Receipt
-        </button>
       </div>
       ${waitingHtml}
     </section>
@@ -141,11 +137,6 @@ export function renderReceiptsScreen(container) {
       await copyText(addr);
       showToast(`Copied ${addr}`, 'success');
     });
-  });
-
-  container.querySelector('#btn-sim-ereceipt').addEventListener('click', () => {
-    const added = simulateIncomingEReceipt();
-    showToast(`New e-receipt from ${added.merchant} arrived!`, 'success');
   });
 
   container.querySelectorAll('[data-split-ereceipt]').forEach((btn) => {

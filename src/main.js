@@ -64,7 +64,7 @@ async function init() {
     }
   });
 
-  // 3. React to auth changes (Google Sign-In, Email/Phone + Password, Demo, Sign Out)
+  // 3. React to auth changes (Google Sign-In, Email/Phone + Password, Sign Out)
   subscribeAuth((auth) => {
     if (isGuestMode) return;
     handleAuthTransition(auth);
@@ -94,7 +94,7 @@ function handleAuthTransition(auth) {
   if (nextKey !== lastSignedInKey) {
     lastSignedInKey = nextKey;
     activeTab = 'balances';
-    setActiveUserScope(auth.user, { isDemo: auth.mode === 'demo' });
+    setActiveUserScope(auth.user);
     if (auth.mode === 'supabase') {
       startCloudSync();
     } else {

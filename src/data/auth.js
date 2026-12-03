@@ -7,8 +7,8 @@ const authListeners = new Set();
 
 let authState = {
   initialized: false,
-  user: null, // { id, name, email, phone, avatarUrl, provider: 'google' | 'email' | 'phone' | 'demo' }
-  mode: null, // 'supabase' | 'local' | 'demo' | null
+  user: null, // { id, name, email, phone, avatarUrl, provider: 'google' | 'email' | 'phone' }
+  mode: null, // 'supabase' | 'local' | null
   syncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error'
   lastSyncedAt: null,
 };
@@ -86,25 +86,13 @@ export async function initAuth() {
           lastSyncedAt: null,
         };
       } else {
-        // Also check if user opted into demo mode locally
-        const localSess = readLocalSession();
-        if (localSess && localSess.mode === 'demo') {
-          authState = {
-            initialized: true,
-            user: localSess.user,
-            mode: 'demo',
-            syncStatus: 'offline',
-            lastSyncedAt: null,
-          };
-        } else {
-          authState = {
-            initialized: true,
-            user: null,
-            mode: null,
-            syncStatus: 'idle',
-            lastSyncedAt: null,
-          };
-        }
+        authState = {
+          initialized: true,
+          user: null,
+          mode: null,
+          syncStatus: 'idle',
+          lastSyncedAt: null,
+        };
       }
 
       sb.auth.onAuthStateChange((_event, session) => {
@@ -136,9 +124,9 @@ export async function initAuth() {
     }
   }
 
-  // Local / Demo session restore when Supabase env vars are not configured yet
+  // Local session restore when Supabase env vars are not configured
   const localSess = readLocalSession();
-  if (localSess && localSess.user) {
+  if (localSess && localSess.user && localSess.mode !== 'demo') {
     authState = {
       initialized: true,
       user: localSess.user,
@@ -147,6 +135,7 @@ export async function initAuth() {
       lastSyncedAt: null,
     };
   } else {
+    if (localSess?.mode === 'demo') clearLocalSession();
     authState = {
       initialized: true,
       user: null,
@@ -428,30 +417,6 @@ export async function signInWithPassword({ channel, identifier, password }) {
   };
   notifyAuth();
   return { needsVerification: false, user };
-}
-
-/**
- * Enter Demo Mode (lets user explore sample data without creating an account).
- */
-export function enterDemoMode() {
-  const user = {
-    id: 'demo_user',
-    name: 'Alex',
-    email: 'alex@tabby.app',
-    phone: '',
-    avatarUrl: '',
-    provider: 'demo',
-  };
-  saveLocalSession({ mode: 'demo', user });
-  authState = {
-    initialized: true,
-    user,
-    mode: 'demo',
-    syncStatus: 'offline',
-    lastSyncedAt: null,
-  };
-  notifyAuth();
-  return user;
 }
 
 export async function signOut() {
